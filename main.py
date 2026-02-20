@@ -20,7 +20,8 @@ class VideoProcessor:
         self,
         source: str = "0",
         output_path: Optional[str] = None,
-        show_fps: bool = True
+        show_fps: bool = True,
+        headless: bool = False
     ):
         """
         Initialize video processor
@@ -29,10 +30,12 @@ class VideoProcessor:
             source: Video source ('0' for webcam, or path to file)
             output_path: Path to save result (optional)
             show_fps: Whether to display FPS
+            headless: If True, skip display window (useful for file output)
         """
         self.source = source
         self.output_path = output_path
         self.show_fps = show_fps
+        self.headless = headless
         
         # Initialize detector and tracker
         self.detector = ObjectDetector()
@@ -69,7 +72,10 @@ class VideoProcessor:
         Main video processing loop
         """
         print("\nStarting video processing...")
-        print("Press 'q' to quit\n")
+        if self.headless:
+            print("Running in headless mode (no display window)\n")
+        else:
+            print("Press 'q' to quit\n")
         
         frame_count = 0
         start_time = time.time()
@@ -109,18 +115,23 @@ class VideoProcessor:
                         2
                     )
                 
-                # Display frame
-                cv2.imshow('Object Detection & Tracking', frame)
-                
                 # Save frame if needed
                 if self.video_writer:
                     self.video_writer.write(frame)
-                
-                # Check key press
-                key = cv2.waitKey(1) & 0xFF
-                if key == ord('q'):
-                    print("\nExiting by user request")
-                    break
+
+                if self.headless:
+                    # Print progress every 100 frames
+                    if frame_count % 100 == 0:
+                        elapsed = time.time() - start_time
+                        print(f"  Processed {frame_count} frames ({elapsed:.1f}s)...")
+                else:
+                    # Display frame
+                    cv2.imshow('Object Detection & Tracking', frame)
+                    # Check key press
+                    key = cv2.waitKey(1) & 0xFF
+                    if key == ord('q'):
+                        print("\nExiting by user request")
+                        break
         
         finally:
             # Statistics
@@ -214,6 +225,11 @@ def main():
         action='store_true',
         help='Do not display FPS'
     )
+    parser.add_argument(
+        '--headless',
+        action='store_true',
+        help='Run without display window (useful when saving to file)'
+    )
     
     args = parser.parse_args()
     
@@ -227,6 +243,7 @@ def main():
     print(f"Source: {'Webcam' if args.source == '0' else args.source}")
     if args.output:
         print(f"Output: {args.output}")
+    print(f"Mode: {'Headless' if args.headless else 'Display'}")
     print("="*60 + "\n")
     
     # Create and run processor
@@ -234,7 +251,8 @@ def main():
         processor = VideoProcessor(
             source=args.source,
             output_path=args.output,
-            show_fps=not args.no_fps
+            show_fps=not args.no_fps,
+            headless=args.headless
         )
         processor.process()
     except KeyboardInterrupt:
